@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Panic Mode — One tap. Full emergency response. Zero thinking required." />
+  <title>PANIC MODE</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ============================================================
+     SCREEN: SPLASH / LOADING
+============================================================ -->
+<div id="screen-splash" class="screen active">
+  <div class="splash-bg"></div>
+  <div class="splash-content">
+    <div class="splash-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="40" cy="40" r="38" stroke="#FF0000" stroke-width="3"/>
+          <path d="M40 18 L44 36 L58 36 L46 46 L50 62 L40 52 L30 62 L34 46 L22 36 L36 36 Z" fill="#FF0000"/>
+        </svg>
+      </div>
+      <div class="logo-text">PANIC MODE</div>
+      <div class="logo-tagline">ONE TAP. FULL EMERGENCY RESPONSE.</div>
+    </div>
+    <div class="splash-loader">
+      <div class="loader-bar"><div class="loader-fill" id="splash-loader-fill"></div></div>
+      <div class="loader-text" id="splash-loader-text">INITIALIZING SYSTEMS...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: ONBOARDING (Setup)
+============================================================ -->
+<div id="screen-onboarding" class="screen">
+  <div class="onboard-header">
+    <div class="onboard-logo">⚡ PANIC MODE</div>
+    <div class="onboard-step" id="onboard-step-label">STEP 1 OF 3</div>
+  </div>
+
+  <!-- Step 1: Your Info -->
+  <div class="onboard-step-content" id="onboard-step-1">
+    <div class="onboard-icon">👤</div>
+    <h1 class="onboard-title">WHO ARE YOU?</h1>
+    <p class="onboard-desc">We need your name so emergency contacts know who sent the alert.</p>
+    <div class="form-group">
+      <label class="form-label">YOUR FULL NAME</label>
+      <input type="text" id="user-name" class="form-input" placeholder="Enter your name" autocomplete="name" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">YOUR PHONE NUMBER</label>
+      <input type="tel" id="user-phone" class="form-input" placeholder="+91 98765 43210" autocomplete="tel" />
+    </div>
+    <button class="btn-primary" onclick="onboardNext(1)">CONTINUE →</button>
+  </div>
+
+  <!-- Step 2: Emergency PIN -->
+  <div class="onboard-step-content hidden" id="onboard-step-2">
+    <div class="onboard-icon">🔐</div>
+    <h1 class="onboard-title">SET YOUR SAFETY PIN</h1>
+    <p class="onboard-desc">This PIN cancels a false alarm. Only YOU know it — no one else.</p>
+    <div class="pin-grid" id="pin-display">
+      <div class="pin-dot" id="pin-dot-0"></div>
+      <div class="pin-dot" id="pin-dot-1"></div>
+      <div class="pin-dot" id="pin-dot-2"></div>
+      <div class="pin-dot" id="pin-dot-3"></div>
+    </div>
+    <div class="numpad">
+      <button class="numpad-btn" onclick="pinInput('1')">1</button>
+      <button class="numpad-btn" onclick="pinInput('2')">2</button>
+      <button class="numpad-btn" onclick="pinInput('3')">3</button>
+      <button class="numpad-btn" onclick="pinInput('4')">4</button>
+      <button class="numpad-btn" onclick="pinInput('5')">5</button>
+      <button class="numpad-btn" onclick="pinInput('6')">6</button>
+      <button class="numpad-btn" onclick="pinInput('7')">7</button>
+      <button class="numpad-btn" onclick="pinInput('8')">8</button>
+      <button class="numpad-btn" onclick="pinInput('9')">9</button>
+      <button class="numpad-btn numpad-clear" onclick="pinClear()">⌫</button>
+      <button class="numpad-btn" onclick="pinInput('0')">0</button>
+      <button class="numpad-btn numpad-ok" onclick="onboardNext(2)" id="pin-ok-btn">OK</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Trusted Contacts -->
+  <div class="onboard-step-content hidden" id="onboard-step-3">
+    <div class="onboard-icon">📞</div>
+    <h1 class="onboard-title">TRUSTED CONTACTS</h1>
+    <p class="onboard-desc">Add up to 5 people who receive your SOS instantly.</p>
+    <div class="contacts-list" id="onboard-contacts-list"></div>
+    <button class="btn-secondary" onclick="showAddContactModal()">+ ADD CONTACT</button>
+    <button class="btn-primary" onclick="onboardFinish()" style="margin-top:12px;">ACTIVATE PANIC MODE →</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: HOME (Armed Standby)
+============================================================ -->
+<div id="screen-home" class="screen">
+  <div class="home-header">
+    <button class="nav-btn" onclick="showScreen('screen-contacts')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+    <div class="home-status">
+      <div class="status-dot"></div>
+      <span>ARMED &amp; READY</span>
+    </div>
+    <button class="nav-btn" onclick="showScreen('screen-history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </button>
+  </div>
+
+  <div class="home-body">
+    <div class="home-greeting">
+      <div class="greeting-time" id="home-time"></div>
+      <div class="greeting-name">STAY SAFE, <span id="home-username">AGENT</span></div>
+    </div>
+
+    <!-- THE BIG PANIC BUTTON -->
+    <div class="panic-zone">
+      <div class="panic-ring panic-ring-3"></div>
+      <div class="panic-ring panic-ring-2"></div>
+      <div class="panic-ring panic-ring-1"></div>
+      <button class="panic-btn" id="panic-btn" onpointerdown="startPanicPress()" onpointerup="cancelPanicPress()" onpointerleave="cancelPanicPress()">
+        <div class="panic-btn-inner">
+          <div class="panic-icon">🚨</div>
+          <div class="panic-label">PANIC</div>
+          <div class="panic-sublabel">HOLD 2s TO ACTIVATE</div>
+        </div>
+        <svg class="panic-progress" viewBox="0 0 200 200" id="panic-progress-svg">
+          <circle cx="100" cy="100" r="90" class="progress-track"/>
+          <circle cx="100" cy="100" r="90" class="progress-fill" id="progress-fill" style="stroke-dashoffset:565;"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="home-actions">
+      <button class="action-card" onclick="showScreen('screen-contacts')">
+        <div class="action-icon">👥</div>
+        <div class="action-label">CONTACTS</div>
+        <div class="action-count" id="contacts-count">0</div>
+      </button>
+      <button class="action-card" onclick="testSiren()">
+        <div class="action-icon">🔊</div>
+        <div class="action-label">TEST SIREN</div>
+        <div class="action-count">→</div>
+      </button>
+      <button class="action-card" onclick="showScreen('screen-history')">
+        <div class="action-icon">📋</div>
+        <div class="action-label">HISTORY</div>
+        <div class="action-count" id="history-count">0</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: EMERGENCY (ACTIVE)
+============================================================ -->
+<div id="screen-emergency" class="screen">
+  <!-- Strobe layer -->
+  <div class="strobe-layer" id="strobe-layer"></div>
+
+  <!-- Emergency header -->
+  <div class="emergency-header">
+    <div class="emergency-badge">
+      <div class="emergency-badge-dot"></div>
+      🚨 EMERGENCY ACTIVE
+    </div>
+    <div class="emergency-timer" id="emergency-timer">00:00</div>
+  </div>
+
+  <!-- Phase indicators -->
+  <div class="phase-strip" id="phase-strip">
+    <div class="phase-item" id="phase-haptic">📳 VIBRATING</div>
+    <div class="phase-item" id="phase-siren">🔊 SIREN</div>
+    <div class="phase-item" id="phase-gps">📍 GPS LIVE</div>
+    <div class="phase-item" id="phase-recording">🎙️ RECORDING</div>
+    <div class="phase-item" id="phase-contacts">📤 CONTACTS ALERTED</div>
+  </div>
+
+  <!-- Map -->
+  <div class="emergency-map-wrap">
+    <div id="emergency-map" class="emergency-map"></div>
+    <div class="map-overlay-badge" id="map-badge">
+      <div class="map-badge-dot"></div>
+      BROADCASTING LOCATION
+    </div>
+  </div>
+
+  <!-- Recording waveform -->
+  <div class="recording-panel" id="recording-panel">
+    <div class="rec-dot"></div>
+    <div class="rec-label">RECORDING EVIDENCE</div>
+    <div class="waveform" id="waveform">
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+    </div>
+    <div class="rec-timer" id="rec-timer">0:00</div>
+  </div>
+
+  <!-- Contact alerts ticker -->
+  <div class="alerts-ticker" id="alerts-ticker"></div>
+
+  <!-- Cancel Button -->
+  <div class="emergency-footer">
+    <button class="btn-cancel" onclick="showPinCancelModal()">
+      🔐 ENTER PIN TO CANCEL
+    </button>
+    <div class="cancel-hint">Only you know the PIN</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: FAKE POLICE CALL
+============================================================ -->
+<div id="screen-police-call" class="screen">
+  <div class="police-call-bg">
+    <div class="police-call-wrap">
+      <div class="police-call-icon">🚔</div>
+      <div class="police-call-label">INCOMING CALL</div>
+      <div class="police-call-name">POLICE CONTROL ROOM</div>
+      <div class="police-call-number">100 — EMERGENCY RESPONSE</div>
+      <div class="police-call-duration" id="police-call-duration">Calling...</div>
+      <div class="call-actions">
+        <button class="call-btn call-decline" onclick="declinePoliceCall()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
+        </button>
+        <button class="call-btn call-answer" onclick="answerPoliceCall()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
+        </button>
+      </div>
+      <div class="call-label-row">
+        <span>Decline</span><span>Answer</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: CONTACTS
+============================================================ -->
+<div id="screen-contacts" class="screen">
+  <div class="subscreen-header">
+    <button class="back-btn" onclick="goBack()">← BACK</button>
+    <h2 class="subscreen-title">TRUSTED CONTACTS</h2>
+    <button class="icon-btn" onclick="showAddContactModal()">+</button>
+  </div>
+  <div class="subscreen-body">
+    <div class="contacts-info-box">
+      <div class="info-icon">📡</div>
+      <p>These people receive your SOS the moment you activate Panic Mode. Make sure they know — their response time saves lives.</p>
+    </div>
+    <div class="contacts-list" id="main-contacts-list"></div>
+    <button class="btn-secondary" onclick="showAddContactModal()" style="margin-top:16px;">+ ADD NEW CONTACT</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCREEN: HISTORY
+============================================================ -->
+<div id="screen-history" class="screen">
+  <div class="subscreen-header">
+    <button class="back-btn" onclick="goBack()">← BACK</button>
+    <h2 class="subscreen-title">INCIDENT HISTORY</h2>
+    <div style="display:flex; gap:10px;">
+      <button class="icon-btn" onclick="clearHistory()" title="Clear">🗑</button>
+      <button class="icon-btn" onclick="logout()" title="Logout">🚪</button>
+    </div>
+  </div>
+  <div class="subscreen-body">
+    <div class="history-list" id="history-list">
+      <div class="history-empty">
+        <div class="history-empty-icon">📋</div>
+        <div>No incidents recorded</div>
+        <div class="history-empty-sub">Stay safe out there.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: ADD CONTACT
+============================================================ -->
+<div id="modal-add-contact" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title">ADD TRUSTED CONTACT</div>
+    <div class="form-group">
+      <label class="form-label">NAME</label>
+      <input type="text" id="contact-name-input" class="form-input" placeholder="Full name" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">PHONE NUMBER</label>
+      <input type="tel" id="contact-phone-input" class="form-input" placeholder="+91 98765 00000" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">RELATIONSHIP</label>
+      <select id="contact-relation-input" class="form-input form-select">
+        <option value="Family">Family</option>
+        <option value="Friend">Friend</option>
+        <option value="Partner">Partner</option>
+        <option value="Colleague">Colleague</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="hideModal('modal-add-contact')">CANCEL</button>
+      <button class="btn-primary" onclick="saveContact()">SAVE CONTACT</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: PIN CANCEL
+============================================================ -->
+<div id="modal-pin-cancel" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title">🔐 ENTER SAFETY PIN</div>
+    <p class="modal-sub">Enter your 4-digit PIN to cancel the emergency</p>
+    <div class="pin-grid">
+      <div class="pin-dot" id="cancel-pin-dot-0"></div>
+      <div class="pin-dot" id="cancel-pin-dot-1"></div>
+      <div class="pin-dot" id="cancel-pin-dot-2"></div>
+      <div class="pin-dot" id="cancel-pin-dot-3"></div>
+    </div>
+    <div class="numpad">
+      <button class="numpad-btn" onclick="cancelPinInput('1')">1</button>
+      <button class="numpad-btn" onclick="cancelPinInput('2')">2</button>
+      <button class="numpad-btn" onclick="cancelPinInput('3')">3</button>
+      <button class="numpad-btn" onclick="cancelPinInput('4')">4</button>
+      <button class="numpad-btn" onclick="cancelPinInput('5')">5</button>
+      <button class="numpad-btn" onclick="cancelPinInput('6')">6</button>
+      <button class="numpad-btn" onclick="cancelPinInput('7')">7</button>
+      <button class="numpad-btn" onclick="cancelPinInput('8')">8</button>
+      <button class="numpad-btn" onclick="cancelPinInput('9')">9</button>
+      <button class="numpad-btn numpad-clear" onclick="cancelPinClear()">⌫</button>
+      <button class="numpad-btn" onclick="cancelPinInput('0')">0</button>
+      <button class="numpad-btn numpad-ok" onclick="submitCancelPin()">OK</button>
+    </div>
+    <div class="pin-error hidden" id="cancel-pin-error">❌ Wrong PIN. Try again.</div>
+    <button class="btn-ghost" onclick="hideModal('modal-pin-cancel')" style="margin-top:12px;">STAY IN EMERGENCY</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: SAFE CONFIRMATION
+============================================================ -->
+<div id="modal-safe" class="modal-overlay hidden">
+  <div class="modal-box modal-safe-box">
+    <div class="safe-icon">✅</div>
+    <div class="modal-title" style="color:#00FF88">YOU'RE SAFE</div>
+    <p class="modal-sub">Emergency cancelled. Your contacts have been notified.</p>
+    <div class="safe-summary" id="safe-summary"></div>
+    <button class="btn-primary" onclick="confirmSafe()" style="background: linear-gradient(135deg,#00FF88,#00CC66); color:#000;">
+      RETURN HOME
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================
+     TOAST NOTIFICATIONS
+============================================================ -->
+<div id="toast-container"></div>
+
+<!-- ============================================================
+     SCRIPTS
+============================================================ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js"></script>
+<!-- API CONFIG & FIREBASE -->
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
